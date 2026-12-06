@@ -1,0 +1,12 @@
+{
+  "name": "blog",
+  "private": true,
+  "scripts": {
+    "dev:api": "pnpm --filter @blog/api dev",
+    "dev:web": "pnpm --filter @blog/web dev",
+    "dev": "pnpm -r --parallel --filter @blog/api --filter @blog/web dev",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

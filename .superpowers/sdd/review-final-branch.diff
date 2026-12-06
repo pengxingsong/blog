@@ -1,0 +1,24 @@
+﻿# Final review package vs d1a2f32d5a1c1bdb9f2e412f18cdbc2b50d31187 (mostly uncommitted)
+## Status
+ M README.md
+?? .env.example
+?? .gitignore
+?? .superpowers/
+?? api/
+?? docker-compose.yml
+?? package.json
+?? pnpm-lock.yaml
+?? pnpm-workspace.yaml
+?? web/
+
+## Diffstat tracked
+ README.md | 82 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 81 insertions(+), 1 deletion(-)
+
+## Note
+Full tree includes untracked api/ and web/; reviewer should sample key modules rather than expect full dump here.
+Key verified smoke 2026-12-06:
+- migrate deploy OK after BOM strip
+- seed OK
+- GET /api/posts -> 1 published hello-world
+- POST /api/auth/login admin@example.com -> 201 + me returns admin

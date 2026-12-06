@@ -1,0 +1,134 @@
+# Review package: working tree vs HEAD (uncommitted)
+## Commits
+(none)
+## Status
+ M README.md
+?? .env.example
+?? .gitignore
+?? .superpowers/
+?? docker-compose.yml
+?? package.json
+?? pnpm-workspace.yaml
+
+## Diff tracked
+diff --git a/README.md b/README.md
+index 2bf232b..771e0cb 100644
+--- a/README.md
++++ b/README.md
+@@ -1,2 +1,48 @@
+ # blog
+-个人博客系统
++
++个人博客系统（pnpm monorepo：`web` + `api` + Postgres）。
++
++## 本地联调
++
++在仓库根目录 `projects/blog` 下操作：
++
++1. **安装依赖**（Task 2 / Task 6 建好 `api`、`web` 子包后）
++
++   ```bash
++   pnpm install
++   ```
++
++2. **启动 Postgres**
++
++   ```bash
++   pnpm db:up
++   ```
++
++   默认账号：`blog` / `blog`，库名 `blog`，端口 `5432`。环境变量模板见 `.env.example`。
++
++3. **迁移与种子数据**（需已有 `@blog/api`）
++
++   ```bash
++   pnpm --filter @blog/api prisma:migrate
++   pnpm --filter @blog/api prisma:seed
++   ```
++
++4. **启动开发服务**
++
++   ```bash
++   pnpm dev
++   ```
++
++   或分别启动：
++
++   ```bash
++   pnpm dev:api
++   pnpm dev:web
++   ```
++
++5. **打开站点**
++
++   - 前台：http://localhost:3000
++   - 管理端：http://localhost:3000/admin
++
++停止数据库：`pnpm db:down`。
+
+
+## NEW FILE: .env.example
+# api
+DATABASE_URL=postgresql://blog:blog@localhost:5432/blog?schema=public
+JWT_SECRET=change-me-in-local-dev
+JWT_EXPIRES_IN=7d
+API_PORT=3001
+CORS_ORIGIN=http://localhost:3000
+COOKIE_NAME=blog_token
+
+# seed admin
+SEED_ADMIN_EMAIL=admin@example.com
+SEED_ADMIN_PASSWORD=admin123456
+
+# web（写到 web/.env.local 时用）
+# 浏览器走同源 /api 代理时可不设公开基址；服务端可选用
+API_INTERNAL_URL=http://localhost:3001
+
+
+## NEW FILE: .gitignore
+node_modules
+.next
+dist
+.env
+.env.local
+*.log
+coverage
+
+
+## NEW FILE: docker-compose.yml
+services:
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: blog
+      POSTGRES_PASSWORD: blog
+      POSTGRES_DB: blog
+    volumes:
+      - blog_pg:/var/lib/postgresql/data
+
+volumes:
+  blog_pg:
+
+
+## NEW FILE: package.json
+{
+  "name": "blog",
+  "private": true,
+  "scripts": {
+    "dev:api": "pnpm --filter @blog/api dev",
+    "dev:web": "pnpm --filter @blog/web dev",
+    "dev": "pnpm -r --parallel --filter @blog/api --filter @blog/web dev",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  },
+  "packageManager": "pnpm@9.15.0"
+}
+
+
+## NEW FILE: pnpm-workspace.yaml
+packages:
+  - "web"
+  - "api"
+

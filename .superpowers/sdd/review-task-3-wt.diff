@@ -1,0 +1,285 @@
+# Review Task 3
+## Auth files
+
+## FILE: api\src\modules\auth\auth.controller.ts
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { AuthService } from './auth.service';
+import type { CurrentUserPayload } from './auth.service';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { LoginDto } from './dto/login.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  private cookieName(): string {
+    return process.env.COOKIE_NAME ?? 'blog_token';
+  }
+
+  @Post('login')
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { token, user } = await this.authService.login(
+      dto.email,
+      dto.password,
+    );
+    res.cookie(this.cookieName(), token, this.authService.cookieOptions());
+    return { user };
+  }
+
+  @Post('logout')
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie(this.cookieName(), this.authService.logoutCookieOptions());
+    return { ok: true };
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@CurrentUser() user: CurrentUserPayload) {
+    return this.authService.me(user.userId);
+  }
+}
+
+
+## FILE: api\src\modules\auth\auth.module.ts
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtStrategy } from './jwt.strategy';
+
+@Module({
+  imports: [
+    PassportModule.register({ defaultStrategy: 'jwt' }),
+    JwtModule.register({
+      secret: process.env.JWT_SECRET ?? 'change-me-in-local-dev',
+      signOptions: {
+        expiresIn: (process.env.JWT_EXPIRES_IN ?? '7d') as `${number}d`,
+      },
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, JwtStrategy],
+  exports: [AuthService, JwtModule, PassportModule],
+})
+export class AuthModule {}
+
+
+## FILE: api\src\modules\auth\auth.service.spec.ts
+import { UnauthorizedException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import * as bcrypt from 'bcrypt';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AuthService } from './auth.service';
+
+jest.mock('@nestjs/jwt', () => ({
+  JwtService: class JwtService {},
+}));
+
+import { JwtService } from '@nestjs/jwt';
+
+describe('AuthService', () => {
+  let service: AuthService;
+  const findUnique = jest.fn();
+
+  beforeEach(async () => {
+    findUnique.mockReset();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: PrismaService,
+          useValue: { user: { findUnique } },
+        },
+        {
+          provide: JwtService,
+          useValue: { signAsync: jest.fn().mockResolvedValue('token') },
+        },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
+  });
+
+  it('rejects wrong password', async () => {
+    const passwordHash = await bcrypt.hash('correct-password', 10);
+    findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'admin@example.com',
+      name: 'Admin',
+      role: 'admin',
+      passwordHash,
+    });
+
+    await expect(
+      service.login('admin@example.com', 'wrong-password'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+
+## FILE: api\src\modules\auth\auth.service.ts
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Role, User } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import type { CookieOptions } from 'express';
+import { PrismaService } from '../../prisma/prisma.service';
+
+export type AuthUser = Pick<User, 'id' | 'email' | 'name' | 'role'>;
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
+
+  async login(
+    email: string,
+    password: string,
+  ): Promise<{ token: string; user: AuthUser }> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const token = await this.jwt.signAsync({
+      sub: user.id,
+      role: user.role,
+    });
+
+    return {
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+      },
+    };
+  }
+
+  cookieOptions(): CookieOptions {
+    return {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      secure: false,
+    };
+  }
+
+  /** Alias used by logout/clearCookie callers. */
+  logoutCookieOptions(): CookieOptions {
+    return this.cookieOptions();
+  }
+
+  async me(userId: string): Promise<AuthUser> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    };
+  }
+}
+
+export type JwtPayload = { sub: string; role: Role };
+export type CurrentUserPayload = { userId: string; role: Role };
+
+
+## FILE: api\src\modules\auth\jwt.strategy.ts
+import { Injectable } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import { Request } from 'express';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import {
+  CurrentUserPayload,
+  JwtPayload,
+} from './auth.service';
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor() {
+    super({
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        (req: Request) => {
+          const name = process.env.COOKIE_NAME ?? 'blog_token';
+          const token = req?.cookies?.[name];
+          return typeof token === 'string' ? token : null;
+        },
+      ]),
+      ignoreExpiration: false,
+      secretOrKey: process.env.JWT_SECRET ?? 'change-me-in-local-dev',
+    });
+  }
+
+  validate(payload: JwtPayload): CurrentUserPayload {
+    return { userId: payload.sub, role: payload.role };
+  }
+}
+
+
+## FILE: api\src\modules\auth\decorators\current-user.decorator.ts
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import { CurrentUserPayload } from '../auth.service';
+
+export const CurrentUser = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): CurrentUserPayload => {
+    const request = ctx.switchToHttp().getRequest<{ user: CurrentUserPayload }>();
+    return request.user;
+  },
+);
+
+
+## FILE: api\src\modules\auth\dto\login.dto.ts
+import { IsEmail, IsString, MinLength } from 'class-validator';
+
+export class LoginDto {
+  @IsEmail()
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  password!: string;
+}
+
+
+## FILE: api\src\modules\auth\guards\jwt-auth.guard.ts
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}
+
+
+## FILE: api/src/app.module.ts
+import { Module } from '@nestjs/common';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { AuthModule } from './modules/auth/auth.module';
+import { PrismaModule } from './prisma/prisma.module';
+
+@Module({
+  imports: [PrismaModule, AuthModule],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
+

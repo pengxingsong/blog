@@ -1,0 +1,20 @@
+:root,
+[data-theme="tinglizhi-dark"] {
+  --bg: #0f1115;
+  --surface: #1a1d24;
+  --text: #e8eaed;
+  --muted: #9aa0a6;
+  --accent: #3dbeb6;
+  --border: #2a2f3a;
+  --radius: 16px;
+}
+
+[data-theme="light"] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --text: #1a1d24;
+  --muted: #5f6368;
+  --accent: #2a9d96;
+  --border: #e2e5eb;
+  --radius: 16px;
+}
