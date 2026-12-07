@@ -127,6 +127,7 @@ model Track {
   artist      String?
   audioUrl    String?
   coverUrl    String?
+  lyrics      String?
   trackNo     Int      @default(1)
   durationSec Int?
   enabled     Boolean  @default(true)

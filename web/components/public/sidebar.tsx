@@ -132,6 +132,7 @@ export function Sidebar({
         background: "var(--surface)",
         borderRight: "1px solid var(--border)",
         minHeight: 0,
+        overflowY: "auto",
       }}
     >
       <div>

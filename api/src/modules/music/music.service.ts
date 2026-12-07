@@ -266,6 +266,7 @@ export class MusicService {
           artist: this.normalizeOptional(dto.artist),
           audioUrl: this.normalizeOptional(dto.audioUrl),
           coverUrl: this.normalizeOptional(dto.coverUrl),
+          lyrics: this.normalizeOptional(dto.lyrics),
           trackNo: dto.trackNo ?? 1,
           durationSec: dto.durationSec ?? null,
           enabled: dto.enabled ?? true,
@@ -295,6 +296,9 @@ export class MusicService {
             : {}),
           ...(dto.coverUrl !== undefined
             ? { coverUrl: this.normalizeOptional(dto.coverUrl) }
+            : {}),
+          ...(dto.lyrics !== undefined
+            ? { lyrics: this.normalizeOptional(dto.lyrics) }
             : {}),
           ...(dto.trackNo !== undefined ? { trackNo: dto.trackNo } : {}),
           ...(dto.durationSec !== undefined

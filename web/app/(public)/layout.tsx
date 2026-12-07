@@ -40,7 +40,8 @@ export default async function PublicLayout({
       <div
         style={{
           display: "flex",
-          minHeight: "100vh",
+          height: "100vh",
+          overflow: "hidden",
           background: "var(--bg)",
           color: "var(--text)",
         }}
@@ -48,11 +49,13 @@ export default async function PublicLayout({
         <Sidebar siteName={settings.siteName} menus={menus} />
         <div
           style={{
-            flex: 1,
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-          }}
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
         >
           <Suspense
             fallback={
@@ -71,13 +74,13 @@ export default async function PublicLayout({
               flex: 1,
               minHeight: 0,
               overflow: "auto",
-              padding: "1.5rem 1.25rem 2rem",
+              padding: "1.5rem 1.25rem 5.5rem",
             }}
           >
             {children}
           </main>
-          <PlayerBar />
         </div>
+        <PlayerBar />
       </div>
     </PlayerProvider>
   );

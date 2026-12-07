@@ -30,10 +30,15 @@ export default async function AlbumPage({ params }: { params: Params }) {
   );
 
   return (
-    <div style={{ display: "grid", gap: "1.5rem", maxWidth: "48rem" }}>
+    <div style={{ display: "grid", gap: "1.75rem", maxWidth: "68rem" }}>
       <Link
         href="/music"
-        style={{ color: "var(--muted)", textDecoration: "none", width: "fit-content" }}
+        style={{
+          color: "var(--muted)",
+          textDecoration: "none",
+          width: "fit-content",
+          fontSize: "0.875rem",
+        }}
       >
         ← 返回歌曲库
       </Link>
@@ -41,18 +46,18 @@ export default async function AlbumPage({ params }: { params: Params }) {
       <section
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(10rem, 14rem) 1fr",
-          gap: "1.25rem",
+          gridTemplateColumns: "minmax(11rem, 15rem) minmax(0, 1fr)",
+          gap: "1.5rem",
           alignItems: "start",
         }}
       >
         <div
           style={{
             aspectRatio: "1",
-            borderRadius: "0.85rem",
+            borderRadius: "0.9rem",
             overflow: "hidden",
-            border: "1px solid var(--border)",
             background: "var(--surface)",
+            boxShadow: "0 12px 40px rgba(0,0,0,0.28)",
           }}
         >
           {album.coverUrl ? (
@@ -64,33 +69,68 @@ export default async function AlbumPage({ params }: { params: Params }) {
             />
           ) : null}
         </div>
-        <div style={{ display: "grid", gap: "0.75rem" }}>
+        <div style={{ display: "grid", gap: "0.85rem", alignContent: "start" }}>
           {album.category ? (
             <span style={{ color: "var(--muted)", fontSize: "0.8125rem" }}>
               {album.category.name}
             </span>
           ) : null}
-          <h1 style={{ margin: 0, fontSize: "1.75rem" }}>{album.title}</h1>
-          <p style={{ margin: 0, color: "var(--muted)" }}>{album.artist}</p>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: "clamp(1.5rem, 2.4vw, 2rem)",
+              fontWeight: 720,
+              letterSpacing: "0.01em",
+            }}
+          >
+            {album.title}
+          </h1>
           {album.description ? (
-            <p style={{ margin: 0, lineHeight: 1.6 }}>{album.description}</p>
-          ) : null}
+            <p
+              style={{
+                margin: 0,
+                lineHeight: 1.7,
+                color: "var(--muted)",
+                maxWidth: "38rem",
+              }}
+            >
+              {album.description}
+            </p>
+          ) : (
+            <p style={{ margin: 0, color: "var(--muted)" }}>{album.artist}</p>
+          )}
           <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.875rem" }}>
-            {album.releaseYear ? `发行 ${album.releaseYear} · ` : ""}
+            {album.releaseYear ? `发行日期 ${album.releaseYear}` : ""}
+            {album.releaseYear ? " · " : ""}
             {album.tracks.length} 首
           </p>
-          <PlayAllButton tracks={queue} />
+          <div style={{ display: "flex", gap: "0.85rem", alignItems: "center" }}>
+            <PlayAllButton tracks={queue} />
+            <span style={{ color: "var(--muted)", fontSize: "0.875rem" }}>
+              下载当前专辑（即将推出）
+            </span>
+          </div>
         </div>
       </section>
 
-      <section style={{ display: "grid", gap: "0.35rem" }}>
-        <h2 style={{ margin: 0, fontSize: "1.125rem" }}>专辑曲目</h2>
+      <section style={{ display: "grid", gap: "0.85rem" }}>
+        <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 650 }}>
+          专辑曲目
+        </h2>
         {queue.length === 0 ? (
           <p style={{ color: "var(--muted)" }}>暂无曲目</p>
         ) : (
-          queue.map((track, i) => (
-            <TrackRow key={track.id} track={track} queue={queue} index={i} />
-          ))
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(16rem, 1fr))",
+              gap: "0.25rem 1.25rem",
+            }}
+          >
+            {queue.map((track, i) => (
+              <TrackRow key={track.id} track={track} queue={queue} index={i} />
+            ))}
+          </div>
         )}
       </section>
     </div>

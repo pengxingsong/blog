@@ -38,6 +38,11 @@ export class CreateTrackDto {
   coverUrl?: string | null;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  lyrics?: string | null;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

@@ -26,12 +26,16 @@ type PlayerContextValue = {
   playing: boolean;
   progress: number;
   duration: number;
+  volume: number;
+  loop: boolean;
   playTrack: (track: PlayerTrack, queue?: PlayerTrack[]) => void;
   playQueue: (tracks: PlayerTrack[], startIndex?: number) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
   seek: (ratio: number) => void;
+  setVolume: (v: number) => void;
+  toggleLoop: () => void;
   error: string | null;
 };
 
@@ -44,24 +48,34 @@ function withAudio(tracks: PlayerTrack[]) {
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const queueLenRef = useRef(0);
+  const loopRef = useRef(false);
   const [queue, setQueue] = useState<PlayerTrack[]>([]);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [volume, setVolumeState] = useState(0.85);
+  const [loop, setLoop] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const current = index >= 0 && index < queue.length ? queue[index] : null;
   queueLenRef.current = queue.length;
+  loopRef.current = loop;
 
   useEffect(() => {
     const audio = new Audio();
     audio.preload = "metadata";
+    audio.volume = 0.85;
     audioRef.current = audio;
 
     const onTime = () => setProgress(audio.currentTime || 0);
     const onMeta = () => setDuration(audio.duration || 0);
     const onEnded = () => {
+      if (loopRef.current) {
+        audio.currentTime = 0;
+        void audio.play().catch(() => setPlaying(false));
+        return;
+      }
       setIndex((i) => {
         if (i < 0) return i;
         if (i + 1 < queueLenRef.current) {
@@ -92,7 +106,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Keep ended handler queue-aware via effect syncing src
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !current) return;
@@ -120,6 +133,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [current, playing]);
 
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume;
+  }, [volume]);
+
   const playQueue = useCallback((tracks: PlayerTrack[], startIndex = 0) => {
     const playable = withAudio(tracks);
     if (!playable.length) {
@@ -127,15 +144,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setPlaying(false);
       return;
     }
-    const start = Math.min(Math.max(startIndex, 0), playable.length - 1);
-    // Map startIndex from original list to playable list by id if possible
     const wanted = tracks[startIndex];
     const mapped = wanted
-      ? Math.max(
-          0,
-          playable.findIndex((t) => t.id === wanted.id),
-        )
-      : start;
+      ? playable.findIndex((t) => t.id === wanted.id)
+      : 0;
     setQueue(playable);
     setIndex(mapped >= 0 ? mapped : 0);
     setPlaying(true);
@@ -185,6 +197,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [queue.length]);
 
   const prev = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      setProgress(0);
+      return;
+    }
     setIndex((i) => {
       if (i <= 0) return i;
       setPlaying(true);
@@ -192,13 +210,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const seek = useCallback((ratio: number) => {
-    const audio = audioRef.current;
-    if (!audio || !duration) return;
-    const nextTime = Math.min(Math.max(ratio, 0), 1) * duration;
-    audio.currentTime = nextTime;
-    setProgress(nextTime);
-  }, [duration]);
+  const seek = useCallback(
+    (ratio: number) => {
+      const audio = audioRef.current;
+      if (!audio || !duration) return;
+      const nextTime = Math.min(Math.max(ratio, 0), 1) * duration;
+      audio.currentTime = nextTime;
+      setProgress(nextTime);
+    },
+    [duration],
+  );
+
+  const setVolume = useCallback((v: number) => {
+    setVolumeState(Math.min(Math.max(v, 0), 1));
+  }, []);
+
+  const toggleLoop = useCallback(() => {
+    setLoop((v) => !v);
+  }, []);
 
   const value = useMemo<PlayerContextValue>(
     () => ({
@@ -208,12 +237,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       playing,
       progress,
       duration,
+      volume,
+      loop,
       playTrack,
       playQueue,
       toggle,
       next,
       prev,
       seek,
+      setVolume,
+      toggleLoop,
       error,
     }),
     [
@@ -223,12 +256,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       playing,
       progress,
       duration,
+      volume,
+      loop,
       playTrack,
       playQueue,
       toggle,
       next,
       prev,
       seek,
+      setVolume,
+      toggleLoop,
       error,
     ],
   );

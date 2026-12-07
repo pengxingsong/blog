@@ -1,5 +1,6 @@
 "use client";
 
+import { CaretRightOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import {
   usePlayer,
@@ -15,15 +16,21 @@ export function PlayAllButton({ tracks }: { tracks: PlayerTrack[] }) {
       disabled={!playable.length}
       onClick={() => playQueue(tracks, 0)}
       style={{
-        padding: "0.55rem 1.1rem",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "0.4rem",
+        padding: "0.6rem 1.25rem",
         borderRadius: "999px",
         border: "none",
         background: playable.length ? "var(--accent)" : "var(--border)",
-        color: playable.length ? "var(--bg)" : "var(--muted)",
-        fontWeight: 600,
+        color: playable.length ? "#0b1214" : "var(--muted)",
+        fontWeight: 650,
+        fontSize: "0.9375rem",
+        lineHeight: 1,
         cursor: playable.length ? "pointer" : "not-allowed",
       }}
     >
+      <CaretRightOutlined style={{ fontSize: 18 }} />
       播放全部
     </button>
   );
@@ -38,72 +45,110 @@ export function TrackRow({
   queue: PlayerTrack[];
   index: number;
 }) {
-  const { playTrack, current, playing } = usePlayer();
+  const { playTrack, current, playing, toggle } = usePlayer();
   const active = current?.id === track.id;
 
   return (
     <div
+      role="button"
+      tabIndex={track.audioUrl ? 0 : -1}
+      onClick={() => {
+        if (!track.audioUrl) return;
+        if (active) toggle();
+        else playTrack(track, queue);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (!track.audioUrl) return;
+        if (active) toggle();
+        else playTrack(track, queue);
+      }}
+      aria-label={`播放 ${track.title}`}
       style={{
         display: "grid",
-        gridTemplateColumns: "2rem 1fr auto",
-        gap: "0.75rem",
+        gridTemplateColumns: "1.5rem 2.35rem 1fr auto",
+        gap: "0.7rem",
         alignItems: "center",
-        padding: "0.65rem 0.5rem",
-        borderRadius: "0.5rem",
-        background: active ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "transparent",
+        width: "100%",
+        textAlign: "left",
+        padding: "0.45rem 0.35rem",
+        borderRadius: "0.55rem",
+        background: active
+          ? "color-mix(in srgb, var(--accent) 14%, transparent)"
+          : "transparent",
+        cursor: track.audioUrl ? "pointer" : "not-allowed",
+        opacity: track.audioUrl ? 1 : 0.55,
       }}
     >
-      <button
-        type="button"
-        onClick={() => playTrack(track, queue)}
-        disabled={!track.audioUrl}
-        aria-label={`播放 ${track.title}`}
+      <span
         style={{
-          border: "none",
-          background: "transparent",
-          color: track.audioUrl ? "var(--text)" : "var(--muted)",
-          cursor: track.audioUrl ? "pointer" : "not-allowed",
-          fontWeight: 600,
+          color: "var(--muted)",
+          fontSize: "0.8125rem",
+          fontVariantNumeric: "tabular-nums",
+          textAlign: "center",
         }}
       >
-        {active && playing ? "❚❚" : index + 1}
-      </button>
-      <div style={{ minWidth: 0 }}>
-        <Link
-          href={`/song/${track.slug}`}
+        {active && playing ? (
+          <span style={{ color: "var(--accent)" }}>❚❚</span>
+        ) : (
+          index + 1
+        )}
+      </span>
+      {track.coverUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={track.coverUrl}
+          alt=""
           style={{
-            color: "var(--text)",
-            textDecoration: "none",
-            fontWeight: 600,
+            width: "2.35rem",
+            height: "2.35rem",
+            borderRadius: "0.4rem",
+            objectFit: "cover",
+          }}
+        />
+      ) : (
+        <span
+          style={{
+            width: "2.35rem",
+            height: "2.35rem",
+            borderRadius: "0.4rem",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+          }}
+        />
+      )}
+      <span style={{ minWidth: 0 }}>
+        <span
+          style={{
             display: "block",
+            fontWeight: 600,
+            fontSize: "0.9rem",
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
           }}
         >
           {track.title}
-        </Link>
-        <div style={{ color: "var(--muted)", fontSize: "0.8125rem" }}>
+        </span>
+        <span
+          style={{
+            display: "block",
+            color: "var(--muted)",
+            fontSize: "0.75rem",
+            marginTop: "0.1rem",
+          }}
+        >
           {track.artist}
-          {!track.audioUrl ? " · 暂无音频" : ""}
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => playTrack(track, queue)}
-        disabled={!track.audioUrl}
-        style={{
-          border: "1px solid var(--border)",
-          background: "transparent",
-          color: "var(--text)",
-          borderRadius: "999px",
-          padding: "0.25rem 0.75rem",
-          fontSize: "0.8125rem",
-          cursor: track.audioUrl ? "pointer" : "not-allowed",
-        }}
+        </span>
+      </span>
+      <Link
+        href={`/song/${track.slug}`}
+        style={{ color: "var(--muted)", fontSize: "0.75rem" }}
+        onClick={(e) => e.stopPropagation()}
       >
-        播放
-      </button>
+        详情
+      </Link>
     </div>
   );
 }

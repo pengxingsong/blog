@@ -28,6 +28,7 @@ export type TrackItem = {
   artist: string | null;
   audioUrl: string | null;
   coverUrl: string | null;
+  lyrics: string | null;
   trackNo: number;
   durationSec: number | null;
   enabled: boolean;

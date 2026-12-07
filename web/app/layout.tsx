@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { loadSiteName } from "@/lib/site-name";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,10 +14,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "内容站",
-  description: "Blog front-end",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await loadSiteName();
+  return {
+    title: siteName,
+    description: siteName,
+  };
+}
 
 export default function RootLayout({
   children,

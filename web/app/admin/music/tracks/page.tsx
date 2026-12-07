@@ -32,6 +32,7 @@ type Track = {
   trackNo: number;
   durationSec: number | null;
   enabled: boolean;
+  lyrics: string | null;
   album: AlbumOpt;
 };
 
@@ -45,6 +46,7 @@ type FormValues = {
   trackNo?: number;
   durationSec?: number | null;
   enabled?: boolean;
+  lyrics?: string;
 };
 
 function TracksAdminInner() {
@@ -107,6 +109,7 @@ function TracksAdminInner() {
       trackNo: item.trackNo,
       durationSec: item.durationSec,
       enabled: item.enabled,
+      lyrics: item.lyrics ?? undefined,
     });
     setOpen(true);
   }
@@ -130,6 +133,7 @@ function TracksAdminInner() {
         trackNo: values.trackNo ?? 1,
         durationSec: values.durationSec ?? null,
         enabled: values.enabled ?? true,
+        lyrics: values.lyrics?.trim() || null,
       };
       setPending(true);
       if (editing) {
@@ -277,6 +281,12 @@ function TracksAdminInner() {
           </Form.Item>
           <Form.Item name="audioUrl" label="音频 URL">
             <Input placeholder="https://...mp3" />
+          </Form.Item>
+          <Form.Item
+            name="lyrics"
+            label="歌词（纯文本或 LRC，一行一句）"
+          >
+            <Input.TextArea rows={6} placeholder={"[00:12.00]第一句\n第二句"} />
           </Form.Item>
           <Form.Item name="coverUrl" label="封面 URL">
             <Input placeholder="https://..." />
