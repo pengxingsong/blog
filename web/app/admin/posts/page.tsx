@@ -1,108 +1,136 @@
 "use client";
 
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { App, Button, Space, Table, Tag, Typography } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { adminFormStyles as s } from "@/components/admin/admin-form-styles";
-import {
-  ApiError,
-  apiDelete,
-  apiGet,
-  type PostSummary,
-} from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, apiDelete, apiGet, type PostSummary } from "@/lib/api";
 
 export default function AdminPostsPage() {
+  const { message, modal } = App.useApp();
   const [posts, setPosts] = useState<PostSummary[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       setPosts(await apiGet<PostSummary[]>("/api/admin/posts"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载失败");
+      message.error(err instanceof Error ? err.message : "加载失败");
     } finally {
       setLoading(false);
     }
-  }
+  }, [message]);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
-  async function handleDelete(id: string, title: string) {
-    if (!confirm(`确定删除「${title}」？`)) return;
-    try {
-      await apiDelete(`/api/admin/posts/${id}`);
-      await load();
-    } catch (err) {
-      alert(err instanceof ApiError ? err.message : "删除失败");
-    }
+  function handleDelete(record: PostSummary) {
+    modal.confirm({
+      title: "确认删除",
+      content: `确定删除「${record.title}」？`,
+      okType: "danger",
+      onOk: async () => {
+        try {
+          await apiDelete(`/api/admin/posts/${record.id}`);
+          message.success("已删除");
+          await load();
+        } catch (err) {
+          message.error(err instanceof ApiError ? err.message : "删除失败");
+        }
+      },
+    });
   }
 
+  const columns: ColumnsType<PostSummary> = [
+    {
+      title: "标题",
+      dataIndex: "title",
+      render: (_, record) => (
+        <div>
+          <div>{record.title}</div>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {record.slug}
+          </Typography.Text>
+        </div>
+      ),
+    },
+    {
+      title: "状态",
+      dataIndex: "status",
+      width: 100,
+      render: (status: string) =>
+        status === "published" ? (
+          <Tag color="success">已发布</Tag>
+        ) : (
+          <Tag>草稿</Tag>
+        ),
+    },
+    {
+      title: "分类",
+      dataIndex: ["category", "name"],
+      width: 120,
+      render: (name?: string) => name ?? "—",
+    },
+    {
+      title: "更新",
+      dataIndex: "updatedAt",
+      width: 180,
+      render: (v: string) => new Date(v).toLocaleString("zh-CN"),
+    },
+    {
+      title: "操作",
+      key: "actions",
+      width: 220,
+      render: (_, record) => (
+        <Space size="small">
+          <Link href={`/admin/posts/${record.id}`}>
+            <Button type="link" size="small" icon={<EditOutlined />}>
+              编辑
+            </Button>
+          </Link>
+          {record.status === "published" ? (
+            <Link href={`/posts/${record.slug}`} target="_blank">
+              <Button type="link" size="small">
+                公开页
+              </Button>
+            </Link>
+          ) : null}
+          <Button
+            type="link"
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleDelete(record)}
+          >
+            删除
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <div style={{ ...s.page, maxWidth: "64rem" }}>
-      <div style={s.toolbar}>
-        <h1 style={{ ...s.title, margin: 0, flex: 1 }}>文章</h1>
-        <Link href="/admin/posts/new" style={s.button as React.CSSProperties}>
-          新建
+    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+      <Space style={{ width: "100%", justifyContent: "space-between" }}>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          文章
+        </Typography.Title>
+        <Link href="/admin/posts/new">
+          <Button type="primary" icon={<PlusOutlined />}>
+            新建
+          </Button>
         </Link>
-      </div>
-      {loading ? <p style={s.muted}>加载中…</p> : null}
-      {error ? <p style={s.error}>{error}</p> : null}
-      {!loading && !error && posts.length === 0 ? (
-        <p style={s.muted}>暂无文章</p>
-      ) : null}
-      {posts.length > 0 ? (
-        <table style={s.table}>
-          <thead>
-            <tr>
-              <th style={s.th}>标题</th>
-              <th style={s.th}>状态</th>
-              <th style={s.th}>分类</th>
-              <th style={s.th}>更新</th>
-              <th style={s.th}>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {posts.map((p) => (
-              <tr key={p.id}>
-                <td style={s.td}>
-                  <div>{p.title}</div>
-                  <div style={s.muted}>{p.slug}</div>
-                </td>
-                <td style={s.td}>{p.status}</td>
-                <td style={s.td}>{p.category?.name ?? "—"}</td>
-                <td style={s.td}>
-                  {new Date(p.updatedAt).toLocaleString("zh-CN")}
-                </td>
-                <td style={s.td}>
-                  <div style={{ display: "flex", gap: "0.5rem" }}>
-                    <Link href={`/admin/posts/${p.id}`}>编辑</Link>
-                    {p.status === "published" ? (
-                      <Link href={`/posts/${p.slug}`} target="_blank">
-                        公开页
-                      </Link>
-                    ) : null}
-                    <button
-                      type="button"
-                      style={{
-                        ...s.buttonGhost,
-                        padding: "0.2rem 0.5rem",
-                        fontSize: "0.85rem",
-                      }}
-                      onClick={() => void handleDelete(p.id, p.title)}
-                    >
-                      删除
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-    </div>
+      </Space>
+      <Table
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={posts}
+        pagination={{ pageSize: 10 }}
+      />
+    </Space>
   );
 }

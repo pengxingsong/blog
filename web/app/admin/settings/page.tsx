@@ -1,28 +1,26 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { adminFormStyles as s } from "@/components/admin/admin-form-styles";
+import { App, Button, Form, Input, Select, Space, Spin, Typography } from "antd";
+import { useEffect, useState } from "react";
 import { THEMES, type ThemeId } from "@/lib/theme";
-import {
-  ApiError,
-  apiGet,
-  apiPatch,
-  type SiteSettings,
-} from "@/lib/api";
+import { ApiError, apiGet, apiPatch, type SiteSettings } from "@/lib/api";
 
 const THEME_LABELS: Record<ThemeId, string> = {
   "tinglizhi-dark": "暗色（tinglizhi-dark）",
   light: "浅色（light）",
 };
 
+type FormValues = {
+  siteName: string;
+  description?: string;
+  defaultTheme: ThemeId;
+};
+
 export default function AdminSettingsPage() {
-  const [siteName, setSiteName] = useState("");
-  const [description, setDescription] = useState("");
-  const [defaultTheme, setDefaultTheme] = useState<ThemeId>("tinglizhi-dark");
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const { message } = App.useApp();
+  const [form] = Form.useForm<FormValues>();
   const [ready, setReady] = useState(false);
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,17 +28,17 @@ export default function AdminSettingsPage() {
       try {
         const settings = await apiGet<SiteSettings>("/api/settings");
         if (cancelled) return;
-        setSiteName(settings.siteName);
-        setDescription(settings.description ?? "");
-        setDefaultTheme(
-          THEMES.includes(settings.defaultTheme as ThemeId)
+        form.setFieldsValue({
+          siteName: settings.siteName,
+          description: settings.description ?? "",
+          defaultTheme: THEMES.includes(settings.defaultTheme as ThemeId)
             ? (settings.defaultTheme as ThemeId)
             : "tinglizhi-dark",
-        );
+        });
         setReady(true);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "加载失败");
+          message.error(err instanceof Error ? err.message : "加载失败");
           setReady(true);
         }
       }
@@ -48,29 +46,26 @@ export default function AdminSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [form, message]);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onFinish(values: FormValues) {
     setPending(true);
-    setError(null);
-    setMessage(null);
     try {
       const updated = await apiPatch<SiteSettings>("/api/admin/settings", {
-        siteName: siteName.trim(),
-        description: description.trim(),
-        defaultTheme,
+        siteName: values.siteName.trim(),
+        description: values.description?.trim() ?? "",
+        defaultTheme: values.defaultTheme,
       });
-      setSiteName(updated.siteName);
-      setDescription(updated.description ?? "");
-      setDefaultTheme(
-        THEMES.includes(updated.defaultTheme as ThemeId)
+      form.setFieldsValue({
+        siteName: updated.siteName,
+        description: updated.description ?? "",
+        defaultTheme: THEMES.includes(updated.defaultTheme as ThemeId)
           ? (updated.defaultTheme as ThemeId)
-          : defaultTheme,
-      );
-      setMessage("已保存");
+          : values.defaultTheme,
+      });
+      message.success("已保存");
     } catch (err) {
-      setError(
+      message.error(
         err instanceof ApiError
           ? err.message
           : err instanceof Error
@@ -82,50 +77,53 @@ export default function AdminSettingsPage() {
     }
   }
 
+  if (!ready) {
+    return (
+      <div style={{ textAlign: "center", padding: 48 }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+
   return (
-    <div style={s.page}>
-      <h1 style={s.title}>站点设置</h1>
-      {!ready ? <p style={s.muted}>加载中…</p> : null}
-      {ready ? (
-        <form onSubmit={onSubmit} style={s.form}>
-          <label style={s.label}>
-            站点名称
-            <input
-              style={s.input}
-              value={siteName}
-              onChange={(e) => setSiteName(e.target.value)}
-              required
-            />
-          </label>
-          <label style={s.label}>
-            描述
-            <textarea
-              style={{ ...s.textarea, minHeight: "5rem" }}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <label style={s.label}>
-            默认主题
-            <select
-              style={s.input}
-              value={defaultTheme}
-              onChange={(e) => setDefaultTheme(e.target.value as ThemeId)}
-            >
-              {THEMES.map((id) => (
-                <option key={id} value={id}>
-                  {THEME_LABELS[id]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {error ? <p style={s.error}>{error}</p> : null}
-          {message ? <p style={s.muted}>{message}</p> : null}
-          <button type="submit" style={s.button} disabled={pending}>
-            {pending ? "保存中…" : "保存设置"}
-          </button>
-        </form>
-      ) : null}
-    </div>
+    <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Typography.Title level={3} style={{ margin: 0 }}>
+        站点设置
+      </Typography.Title>
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={onFinish}
+        style={{ maxWidth: 480 }}
+      >
+        <Form.Item
+          name="siteName"
+          label="站点名称"
+          rules={[{ required: true, message: "请输入站点名称" }]}
+        >
+          <Input />
+        </Form.Item>
+        <Form.Item name="description" label="描述">
+          <Input.TextArea rows={4} />
+        </Form.Item>
+        <Form.Item
+          name="defaultTheme"
+          label="默认主题（前台访客）"
+          rules={[{ required: true }]}
+        >
+          <Select
+            options={THEMES.map((id) => ({
+              value: id,
+              label: THEME_LABELS[id],
+            }))}
+          />
+        </Form.Item>
+        <Form.Item>
+          <Button type="primary" htmlType="submit" loading={pending}>
+            保存设置
+          </Button>
+        </Form.Item>
+      </Form>
+    </Space>
   );
 }

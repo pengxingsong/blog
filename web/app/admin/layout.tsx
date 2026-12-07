@@ -1,3 +1,4 @@
+import { AntdProviders } from "@/components/admin/antd-providers";
 import { AdminShell } from "@/components/admin/admin-shell";
 
 export default function AdminLayout({
@@ -5,5 +6,9 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <AntdProviders>
+      <AdminShell>{children}</AdminShell>
+    </AntdProviders>
+  );
 }

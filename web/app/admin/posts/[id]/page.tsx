@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Alert, Spin, Typography } from "antd";
 import { useParams } from "next/navigation";
-import { adminFormStyles as s } from "@/components/admin/admin-form-styles";
+import { useEffect, useState } from "react";
 import {
   PostForm,
   type CategoryOption,
@@ -48,10 +48,14 @@ export default function AdminEditPostPage() {
   }, [id]);
 
   return (
-    <div style={s.page}>
-      <h1 style={s.title}>编辑文章</h1>
-      {error ? <p style={s.error}>{error}</p> : null}
-      {!ready ? <p style={s.muted}>加载中…</p> : null}
+    <div>
+      <Typography.Title level={3}>编辑文章</Typography.Title>
+      {error ? <Alert type="error" showIcon message={error} /> : null}
+      {!ready ? (
+        <div style={{ textAlign: "center", padding: 48 }}>
+          <Spin size="large" />
+        </div>
+      ) : null}
       {ready && post ? (
         <PostForm
           mode="edit"

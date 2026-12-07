@@ -1,25 +1,25 @@
 "use client";
 
-import { FormEvent, Suspense, useState } from "react";
+import { LockOutlined, UserOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Form, Input, Typography } from "antd";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { login } from "@/lib/auth";
-import { adminFormStyles as s } from "@/components/admin/admin-form-styles";
+
+type LoginValues = { email: string; password: string };
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("admin@example.com");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onFinish(values: LoginValues) {
     setError(null);
     setPending(true);
     try {
-      await login(email.trim(), password);
+      await login(values.email.trim(), values.password);
       const next = searchParams.get("next");
       const target =
         next && next.startsWith("/admin") && !next.startsWith("/admin/login")
@@ -40,49 +40,56 @@ function LoginForm() {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      style={{
-        ...s.form,
-        width: "100%",
-        maxWidth: "22rem",
-        padding: "1.5rem",
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius)",
-        background: "var(--surface)",
-      }}
-    >
-      <h1 style={{ ...s.title, marginBottom: "0.25rem" }}>管理登录</h1>
-      <p style={{ ...s.muted, margin: "0 0 0.5rem" }}>
+    <Card title="管理登录" style={{ width: "100%", maxWidth: 400 }}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         使用 seed 管理员账号登录
-      </p>
-      <label style={s.label}>
-        邮箱
-        <input
-          style={s.input}
-          type="email"
-          autoComplete="username"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </label>
-      <label style={s.label}>
-        密码
-        <input
-          style={s.input}
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-      </label>
-      {error ? <p style={s.error}>{error}</p> : null}
-      <button type="submit" style={s.button} disabled={pending}>
-        {pending ? "登录中…" : "登录"}
-      </button>
-    </form>
+      </Typography.Paragraph>
+      <Form
+        layout="vertical"
+        initialValues={{ email: "admin@example.com", password: "" }}
+        onFinish={onFinish}
+        requiredMark={false}
+      >
+        <Form.Item
+          name="email"
+          label="邮箱"
+          rules={[
+            { required: true, message: "请输入邮箱" },
+            { type: "email", message: "邮箱格式不正确" },
+          ]}
+        >
+          <Input
+            prefix={<UserOutlined />}
+            autoComplete="username"
+            placeholder="admin@example.com"
+          />
+        </Form.Item>
+        <Form.Item
+          name="password"
+          label="密码"
+          rules={[{ required: true, message: "请输入密码" }]}
+        >
+          <Input.Password
+            prefix={<LockOutlined />}
+            autoComplete="current-password"
+            placeholder="密码"
+          />
+        </Form.Item>
+        {error ? (
+          <Alert
+            type="error"
+            showIcon
+            message={error}
+            style={{ marginBottom: 16 }}
+          />
+        ) : null}
+        <Form.Item style={{ marginBottom: 0 }}>
+          <Button type="primary" htmlType="submit" block loading={pending}>
+            登录
+          </Button>
+        </Form.Item>
+      </Form>
+    </Card>
   );
 }
 
@@ -94,12 +101,11 @@ export default function AdminLoginPage() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "var(--bg)",
-        color: "var(--text)",
-        padding: "1.5rem",
+        background: "#f5f5f5",
+        padding: 24,
       }}
     >
-      <Suspense fallback={<p style={s.muted}>加载登录页…</p>}>
+      <Suspense fallback={<Card loading style={{ width: 400 }} />}>
         <LoginForm />
       </Suspense>
     </div>

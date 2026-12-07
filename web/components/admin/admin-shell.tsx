@@ -1,9 +1,18 @@
 "use client";
 
+import {
+  DashboardOutlined,
+  FileTextOutlined,
+  LogoutOutlined,
+  SettingOutlined,
+  TagsOutlined,
+  AppstoreOutlined,
+  HomeOutlined,
+} from "@ant-design/icons";
+import { Avatar, Button, Layout, Menu, Spin, Typography, theme } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ThemeSwitcher } from "@/components/theme-switcher";
+import { useEffect, useMemo, useState } from "react";
 import {
   getMe,
   isUnauthorized,
@@ -11,26 +20,36 @@ import {
   type AuthUser,
 } from "@/lib/auth";
 
+const { Header, Sider, Content } = Layout;
+
 const NAV = [
-  { href: "/admin", label: "仪表盘", exact: true },
-  { href: "/admin/posts", label: "文章" },
-  { href: "/admin/categories", label: "分类" },
-  { href: "/admin/tags", label: "标签" },
-  { href: "/admin/settings", label: "设置" },
+  { key: "/admin", icon: <DashboardOutlined />, label: "仪表盘" },
+  { key: "/admin/posts", icon: <FileTextOutlined />, label: "文章" },
+  { key: "/admin/categories", icon: <AppstoreOutlined />, label: "分类" },
+  { key: "/admin/tags", icon: <TagsOutlined />, label: "标签" },
+  { key: "/admin/settings", icon: <SettingOutlined />, label: "设置" },
 ] as const;
 
-function navActive(pathname: string, href: string, exact?: boolean) {
-  if (exact) return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
+function selectedKey(pathname: string): string {
+  const hit = [...NAV]
+    .sort((a, b) => b.key.length - a.key.length)
+    .find((item) =>
+      item.key === "/admin"
+        ? pathname === "/admin"
+        : pathname === item.key || pathname.startsWith(`${item.key}/`),
+    );
+  return hit?.key ?? "/admin";
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { token } = theme.useToken();
   const isLogin = pathname === "/admin/login";
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(isLogin);
   const [error, setError] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     if (isLogin) {
@@ -66,6 +85,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     };
   }, [isLogin, pathname, router]);
 
+  const menuItems = useMemo(
+    () =>
+      NAV.map((item) => ({
+        key: item.key,
+        icon: item.icon,
+        label: item.label,
+      })),
+    [],
+  );
+
   async function handleLogout() {
     try {
       await logout();
@@ -82,124 +111,120 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <div style={styles.centered}>
-        <p style={{ color: "var(--muted)" }}>正在验证登录…</p>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          background: token.colorBgLayout,
+        }}
+      >
+        <Spin size="large" />
+        <Typography.Text type="secondary" style={{ marginTop: 16 }}>
+          正在验证登录…
+        </Typography.Text>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div style={styles.centered}>
-        <p style={{ color: "var(--danger, #c44)" }}>{error}</p>
-        <Link href="/admin/login" style={{ marginTop: "1rem" }}>
-          去登录
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 16,
+          background: token.colorBgLayout,
+        }}
+      >
+        <Typography.Text type="danger">{error}</Typography.Text>
+        <Link href="/admin/login">
+          <Button type="primary">去登录</Button>
         </Link>
       </div>
     );
   }
 
   return (
-    <div style={styles.shell}>
-      <aside style={styles.aside}>
-        <div style={styles.brand}>管理后台</div>
-        <nav style={styles.nav} aria-label="管理导航">
-          {NAV.map((item) => {
-            const active = navActive(pathname, item.href, "exact" in item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                style={{
-                  ...styles.navLink,
-                  background: active ? "var(--accent)" : "transparent",
-                  color: active ? "var(--bg)" : "var(--text)",
-                }}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div style={styles.asideFooter}>
-          <ThemeSwitcher />
-          <div style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
-            {user?.email}
-          </div>
-          <button type="button" onClick={handleLogout} style={styles.button}>
-            退出登录
-          </button>
-          <Link href="/" style={{ fontSize: "0.85rem" }}>
-            回公开站
-          </Link>
+    <Layout style={{ minHeight: "100vh" }}>
+      <Sider
+        collapsible
+        collapsed={collapsed}
+        onCollapse={setCollapsed}
+        theme="dark"
+      >
+        <div
+          style={{
+            height: 48,
+            margin: 16,
+            color: "#fff",
+            fontWeight: 600,
+            fontSize: collapsed ? 14 : 16,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: collapsed ? "center" : "flex-start",
+          }}
+        >
+          {collapsed ? "管" : "管理后台"}
         </div>
-      </aside>
-      <main style={styles.main}>{children}</main>
-    </div>
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectedKeys={[selectedKey(pathname)]}
+          items={menuItems}
+          onClick={({ key }) => router.push(key)}
+        />
+      </Sider>
+      <Layout>
+        <Header
+          style={{
+            background: token.colorBgContainer,
+            padding: "0 24px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 16,
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          }}
+        >
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: token.colorTextSecondary }}
+          >
+            <HomeOutlined /> 公开站
+          </Link>
+          <Avatar style={{ backgroundColor: token.colorPrimary }}>
+            {(user?.name || user?.email || "A").slice(0, 1).toUpperCase()}
+          </Avatar>
+          <Typography.Text type="secondary">{user?.email}</Typography.Text>
+          <Button
+            type="text"
+            icon={<LogoutOutlined />}
+            onClick={() => void handleLogout()}
+          >
+            退出
+          </Button>
+        </Header>
+        <Content style={{ margin: 24 }}>
+          <div
+            style={{
+              background: token.colorBgContainer,
+              padding: 24,
+              borderRadius: token.borderRadiusLG,
+              minHeight: 360,
+            }}
+          >
+            {children}
+          </div>
+        </Content>
+      </Layout>
+    </Layout>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  centered: {
-    minHeight: "100vh",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "var(--bg)",
-    color: "var(--text)",
-    gap: "0.5rem",
-  },
-  shell: {
-    display: "flex",
-    minHeight: "100vh",
-    background: "var(--bg)",
-    color: "var(--text)",
-  },
-  aside: {
-    width: "14rem",
-    flexShrink: 0,
-    borderRight: "1px solid var(--border)",
-    background: "var(--surface)",
-    display: "flex",
-    flexDirection: "column",
-    padding: "1.25rem 1rem",
-    gap: "1rem",
-  },
-  brand: {
-    fontWeight: 700,
-    fontSize: "1.1rem",
-  },
-  nav: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.35rem",
-    flex: 1,
-  },
-  navLink: {
-    textDecoration: "none",
-    padding: "0.55rem 0.75rem",
-    borderRadius: "var(--radius)",
-    fontSize: "0.95rem",
-  },
-  asideFooter: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-  },
-  main: {
-    flex: 1,
-    minWidth: 0,
-    padding: "1.5rem 1.5rem 2rem",
-    overflow: "auto",
-  },
-  button: {
-    cursor: "pointer",
-    border: "1px solid var(--border)",
-    borderRadius: "var(--radius)",
-    background: "transparent",
-    color: "var(--text)",
-    padding: "0.45rem 0.75rem",
-    fontSize: "0.875rem",
-  },
-};
