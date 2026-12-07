@@ -8,6 +8,8 @@ import {
   TagsOutlined,
   AppstoreOutlined,
   HomeOutlined,
+  MenuOutlined,
+  CustomerServiceOutlined,
 } from "@ant-design/icons";
 import { Avatar, Button, Layout, Menu, Spin, Typography, theme } from "antd";
 import Link from "next/link";
@@ -27,6 +29,14 @@ const NAV = [
   { key: "/admin/posts", icon: <FileTextOutlined />, label: "文章" },
   { key: "/admin/categories", icon: <AppstoreOutlined />, label: "分类" },
   { key: "/admin/tags", icon: <TagsOutlined />, label: "标签" },
+  { key: "/admin/menus", icon: <MenuOutlined />, label: "菜单管理" },
+  {
+    key: "/admin/music/albums",
+    icon: <CustomerServiceOutlined />,
+    label: "歌曲库",
+  },
+  { key: "/admin/music/categories", icon: <AppstoreOutlined />, label: "音乐分类" },
+  { key: "/admin/music/tracks", icon: <CustomerServiceOutlined />, label: "曲目" },
   { key: "/admin/settings", icon: <SettingOutlined />, label: "设置" },
 ] as const;
 

@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { PlayerBar } from "@/components/public/player-bar";
-import { Sidebar } from "@/components/public/sidebar";
+import { PlayerProvider } from "@/components/public/player-context";
+import {
+  Sidebar,
+  type PublicMenuNode,
+} from "@/components/public/sidebar";
 import { Topbar } from "@/components/public/topbar";
 import { apiGet, type SiteSettings } from "@/lib/api";
 
@@ -16,55 +20,65 @@ async function loadSettings(): Promise<SiteSettings> {
   }
 }
 
+async function loadMenus(): Promise<PublicMenuNode[]> {
+  try {
+    return await apiGet<PublicMenuNode[]>("/api/menus");
+  } catch {
+    return [];
+  }
+}
+
 export default async function PublicLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const settings = await loadSettings();
+  const [settings, menus] = await Promise.all([loadSettings(), loadMenus()]);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        background: "var(--bg)",
-        color: "var(--text)",
-      }}
-    >
-      <Sidebar siteName={settings.siteName} />
+    <PlayerProvider>
       <div
         style={{
-          flex: 1,
-          minWidth: 0,
           display: "flex",
-          flexDirection: "column",
+          minHeight: "100vh",
+          background: "var(--bg)",
+          color: "var(--text)",
         }}
       >
-        <Suspense
-          fallback={
-            <div
-              style={{
-                height: "3.5rem",
-                borderBottom: "1px solid var(--border)",
-              }}
-            />
-          }
-        >
-          <Topbar />
-        </Suspense>
-        <main
+        <Sidebar siteName={settings.siteName} menus={menus} />
+        <div
           style={{
             flex: 1,
-            minHeight: 0,
-            overflow: "auto",
-            padding: "1.5rem 1.25rem 2rem",
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
           }}
         >
-          {children}
-        </main>
-        <PlayerBar />
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  height: "3.5rem",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              />
+            }
+          >
+            <Topbar />
+          </Suspense>
+          <main
+            style={{
+              flex: 1,
+              minHeight: 0,
+              overflow: "auto",
+              padding: "1.5rem 1.25rem 2rem",
+            }}
+          >
+            {children}
+          </main>
+          <PlayerBar />
+        </div>
       </div>
-    </div>
+    </PlayerProvider>
   );
 }

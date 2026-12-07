@@ -8,6 +8,8 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { PostsModule } from './modules/posts/posts.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TagsModule } from './modules/tags/tags.module';
+import { MenusModule } from './modules/menus/menus.module';
+import { MusicModule } from './modules/music/music.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -25,6 +27,8 @@ import { PrismaModule } from './prisma/prisma.module';
     CategoriesModule,
     TagsModule,
     SettingsModule,
+    MenusModule,
+    MusicModule,
   ],
   controllers: [AppController],
   providers: [AppService],
