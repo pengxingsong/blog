@@ -1,4 +1,4 @@
-import { PrismaClient, PostStatus, Role } from '@prisma/client';
+import { MenuScope, PrismaClient, PostStatus, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -134,16 +134,25 @@ async function main() {
     },
   });
 
-  const menuCount = await prisma.menuItem.count();
+  const frontMenuCount = await prisma.menuItem.count({
+    where: { scope: MenuScope.front },
+  });
   let menuSeeded = false;
-  if (menuCount === 0) {
+  if (frontMenuCount === 0) {
     const articles = await prisma.menuItem.create({
-      data: { title: '文章', href: null, sortOrder: 0, enabled: true },
+      data: {
+        title: '文章',
+        href: null,
+        scope: MenuScope.front,
+        sortOrder: 0,
+        enabled: true,
+      },
     });
     await prisma.menuItem.create({
       data: {
         title: '随笔',
         href: '/posts?tag=notes',
+        scope: MenuScope.front,
         parentId: articles.id,
         sortOrder: 0,
         enabled: true,
@@ -151,7 +160,13 @@ async function main() {
     });
 
     const media = await prisma.menuItem.create({
-      data: { title: '媒体', href: null, sortOrder: 1, enabled: true },
+      data: {
+        title: '媒体',
+        href: null,
+        scope: MenuScope.front,
+        sortOrder: 1,
+        enabled: true,
+      },
     });
     const mediaChildren = [
       { title: '歌曲库', href: '/music', sortOrder: 0 },
@@ -164,6 +179,7 @@ async function main() {
         data: {
           title: child.title,
           href: child.href,
+          scope: MenuScope.front,
           parentId: media.id,
           sortOrder: child.sortOrder,
           enabled: true,
@@ -173,9 +189,38 @@ async function main() {
     menuSeeded = true;
   } else {
     await prisma.menuItem.updateMany({
-      where: { title: '歌曲库', href: null },
+      where: { title: '歌曲库', href: null, scope: MenuScope.front },
       data: { href: '/music' },
     });
+  }
+
+  const adminMenuCount = await prisma.menuItem.count({
+    where: { scope: MenuScope.admin },
+  });
+  if (adminMenuCount === 0) {
+    const adminMenus = [
+      { title: '仪表盘', href: '/admin', sortOrder: 0 },
+      { title: '文章', href: '/admin/posts', sortOrder: 1 },
+      { title: '分类', href: '/admin/categories', sortOrder: 2 },
+      { title: '标签', href: '/admin/tags', sortOrder: 3 },
+      { title: '菜单管理', href: '/admin/menus', sortOrder: 4 },
+      { title: '歌曲库', href: '/admin/music/albums', sortOrder: 5 },
+      { title: '音乐分类', href: '/admin/music/categories', sortOrder: 6 },
+      { title: '曲目', href: '/admin/music/tracks', sortOrder: 7 },
+      { title: '设置', href: '/admin/settings', sortOrder: 8 },
+    ];
+    for (const item of adminMenus) {
+      await prisma.menuItem.create({
+        data: {
+          title: item.title,
+          href: item.href,
+          scope: MenuScope.admin,
+          sortOrder: item.sortOrder,
+          enabled: true,
+        },
+      });
+    }
+    menuSeeded = true;
   }
 
   const musicCategoryCount = await prisma.musicCategory.count();

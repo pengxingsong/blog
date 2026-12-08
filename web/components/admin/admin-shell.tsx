@@ -15,6 +15,7 @@ import { Avatar, Button, Layout, Menu, Spin, Typography, theme } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { apiGet } from "@/lib/api";
 import {
   getMe,
   isUnauthorized,
@@ -24,7 +25,17 @@ import {
 
 const { Header, Sider, Content } = Layout;
 
-const NAV = [
+type NavItem = { key: string; icon?: React.ReactNode; label: string };
+
+type MenuNode = {
+  id: string;
+  title: string;
+  href: string | null;
+  enabled: boolean;
+  children: MenuNode[];
+};
+
+const FALLBACK_NAV: NavItem[] = [
   { key: "/admin", icon: <DashboardOutlined />, label: "仪表盘" },
   { key: "/admin/posts", icon: <FileTextOutlined />, label: "文章" },
   { key: "/admin/categories", icon: <AppstoreOutlined />, label: "分类" },
@@ -35,13 +46,50 @@ const NAV = [
     icon: <CustomerServiceOutlined />,
     label: "歌曲库",
   },
-  { key: "/admin/music/categories", icon: <AppstoreOutlined />, label: "音乐分类" },
-  { key: "/admin/music/tracks", icon: <CustomerServiceOutlined />, label: "曲目" },
+  {
+    key: "/admin/music/categories",
+    icon: <AppstoreOutlined />,
+    label: "音乐分类",
+  },
+  {
+    key: "/admin/music/tracks",
+    icon: <CustomerServiceOutlined />,
+    label: "曲目",
+  },
   { key: "/admin/settings", icon: <SettingOutlined />, label: "设置" },
-] as const;
+];
 
-function selectedKey(pathname: string): string {
-  const hit = [...NAV]
+function iconFor(href: string | null, title: string) {
+  const key = href || title;
+  if (key.includes("/posts")) return <FileTextOutlined />;
+  if (key.includes("/categories") && !key.includes("music"))
+    return <AppstoreOutlined />;
+  if (key.includes("/tags")) return <TagsOutlined />;
+  if (key.includes("/menus")) return <MenuOutlined />;
+  if (key.includes("/music")) return <CustomerServiceOutlined />;
+  if (key.includes("/settings")) return <SettingOutlined />;
+  if (key === "/admin" || title.includes("仪表")) return <DashboardOutlined />;
+  return <AppstoreOutlined />;
+}
+
+function flattenEnabled(nodes: MenuNode[]): NavItem[] {
+  const out: NavItem[] = [];
+  for (const n of nodes) {
+    if (!n.enabled) continue;
+    if (n.href) {
+      out.push({
+        key: n.href,
+        label: n.title,
+        icon: iconFor(n.href, n.title),
+      });
+    }
+    if (n.children?.length) out.push(...flattenEnabled(n.children));
+  }
+  return out;
+}
+
+function selectedKey(pathname: string, nav: NavItem[]): string {
+  const hit = [...nav]
     .sort((a, b) => b.key.length - a.key.length)
     .find((item) =>
       item.key === "/admin"
@@ -60,6 +108,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(isLogin);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [nav, setNav] = useState<NavItem[]>(FALLBACK_NAV);
 
   useEffect(() => {
     if (isLogin) {
@@ -74,10 +123,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const me = await getMe();
-        if (!cancelled) {
-          setUser(me);
-          setReady(true);
+        if (cancelled) return;
+        setUser(me);
+        try {
+          const tree = await apiGet<MenuNode[]>("/api/admin/menus?scope=admin");
+          const items = flattenEnabled(tree).filter((i) =>
+            i.key.startsWith("/admin"),
+          );
+          if (items.length) setNav(items);
+          else setNav(FALLBACK_NAV);
+        } catch {
+          setNav(FALLBACK_NAV);
         }
+        setReady(true);
       } catch (err) {
         if (cancelled) return;
         if (isUnauthorized(err)) {
@@ -97,12 +155,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const menuItems = useMemo(
     () =>
-      NAV.map((item) => ({
+      nav.map((item) => ({
         key: item.key,
         icon: item.icon,
         label: item.label,
       })),
-    [],
+    [nav],
   );
 
   async function handleLogout() {
@@ -185,7 +243,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <Menu
           theme="dark"
           mode="inline"
-          selectedKeys={[selectedKey(pathname)]}
+          selectedKeys={[selectedKey(pathname, nav)]}
           items={menuItems}
           onClick={({ key }) => router.push(key)}
         />

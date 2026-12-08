@@ -1,10 +1,12 @@
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
   MinLength,
 } from 'class-validator';
+import { MenuScope } from '@prisma/client';
 
 export class CreateMenuDto {
   @IsString()
@@ -14,6 +16,10 @@ export class CreateMenuDto {
   @IsOptional()
   @IsString()
   href?: string | null;
+
+  @IsOptional()
+  @IsEnum(MenuScope)
+  scope?: MenuScope;
 
   @IsOptional()
   @IsString()

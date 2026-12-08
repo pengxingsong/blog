@@ -15,6 +15,7 @@ import {
   Select,
   Space,
   Switch,
+  Tabs,
   Tree,
   Typography,
 } from "antd";
@@ -22,10 +23,13 @@ import type { DataNode } from "antd/es/tree";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 
+type MenuScope = "front" | "admin";
+
 type MenuNode = {
   id: string;
   title: string;
   href: string | null;
+  scope: MenuScope;
   parentId: string | null;
   sortOrder: number;
   enabled: boolean;
@@ -40,10 +44,7 @@ type FormValues = {
   enabled?: boolean;
 };
 
-function flatten(
-  nodes: MenuNode[],
-  acc: MenuNode[] = [],
-): MenuNode[] {
+function flatten(nodes: MenuNode[], acc: MenuNode[] = []): MenuNode[] {
   for (const n of nodes) {
     acc.push(n);
     if (n.children?.length) flatten(n.children, acc);
@@ -80,6 +81,7 @@ function toTreeData(nodes: MenuNode[]): DataNode[] {
 export default function AdminMenusPage() {
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<FormValues>();
+  const [scope, setScope] = useState<MenuScope>("front");
   const [tree, setTree] = useState<MenuNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -93,15 +95,20 @@ export default function AdminMenusPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setTree(await apiGet<MenuNode[]>("/api/admin/menus"));
+      setTree(
+        await apiGet<MenuNode[]>(
+          `/api/admin/menus?scope=${encodeURIComponent(scope)}`,
+        ),
+      );
     } catch (err) {
       message.error(err instanceof Error ? err.message : "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [message]);
+  }, [message, scope]);
 
   useEffect(() => {
+    setSelectedId(null);
     void load();
   }, [load]);
 
@@ -143,6 +150,7 @@ export default function AdminMenusPage() {
       const body = {
         title: values.title.trim(),
         href: values.href?.trim() || null,
+        scope,
         parentId: values.parentId || null,
         sortOrder: values.sortOrder ?? 0,
         enabled: values.enabled ?? true,
@@ -192,6 +200,8 @@ export default function AdminMenusPage() {
     .filter((n) => !editing || n.id !== editing.id)
     .map((n) => ({ value: n.id, label: n.title }));
 
+  const scopeLabel = scope === "front" ? "前台" : "后台";
+
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%" }}>
       <Space style={{ width: "100%", justifyContent: "space-between" }}>
@@ -200,20 +210,32 @@ export default function AdminMenusPage() {
         </Typography.Title>
         <Space>
           <Button onClick={() => openCreate(selectedId)}>
-            {selected ? `在「${selected.title}」下新增` : "新增根菜单"}
+            {selected ? `在「${selected.title}」下新增` : `新增${scopeLabel}根菜单`}
           </Button>
           <Button
             type="primary"
             icon={<PlusOutlined />}
             onClick={() => openCreate(null)}
           >
-            新增根菜单
+            新增{scopeLabel}根菜单
           </Button>
         </Space>
       </Space>
 
+      <Tabs
+        activeKey={scope}
+        onChange={(key) => setScope(key as MenuScope)}
+        items={[
+          { key: "front", label: "前台" },
+          { key: "admin", label: "后台" },
+        ]}
+      />
+
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-        用于公开站侧栏。有链接可跳转；无链接且无子项显示「即将推出」。有子节点的菜单不可删除。
+        {scope === "front"
+          ? "前台菜单用于公开站侧栏。有链接可跳转；无链接且无子项显示「即将推出」。"
+          : "后台菜单用于管理端侧栏导航。建议填写以 /admin 开头的路径。"}
+        有子节点的菜单不可删除。
       </Typography.Paragraph>
 
       <Space>
@@ -250,12 +272,12 @@ export default function AdminMenusPage() {
       />
 
       <Modal
-        title={editing ? "编辑菜单" : "新增菜单"}
+        title={editing ? `编辑${scopeLabel}菜单` : `新增${scopeLabel}菜单`}
         open={open}
         onOk={() => void onOk()}
         onCancel={closeModal}
         confirmLoading={pending}
-        destroyOnClose
+        destroyOnHidden
         okText={editing ? "更新" : "新增"}
         cancelText="取消"
       >
@@ -268,7 +290,13 @@ export default function AdminMenusPage() {
             <Input placeholder="菜单标题" />
           </Form.Item>
           <Form.Item name="href" label="链接（可选）">
-            <Input placeholder="如 /posts 或 /posts?tag=notes；留空为占位" />
+            <Input
+              placeholder={
+                scope === "front"
+                  ? "如 /posts 或 /music；留空为占位"
+                  : "如 /admin/posts；留空为分组"
+              }
+            />
           </Form.Item>
           <Form.Item name="parentId" label="父级">
             <Select
@@ -280,11 +308,7 @@ export default function AdminMenusPage() {
           <Form.Item name="sortOrder" label="排序（越小越前）">
             <InputNumber style={{ width: "100%" }} />
           </Form.Item>
-          <Form.Item
-            name="enabled"
-            label="公开站显示"
-            valuePropName="checked"
-          >
+          <Form.Item name="enabled" label="启用" valuePropName="checked">
             <Switch />
           </Form.Item>
         </Form>

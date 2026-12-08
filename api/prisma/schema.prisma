@@ -76,10 +76,16 @@ model SiteSetting {
   defaultTheme String @default("tinglizhi-dark")
 }
 
+enum MenuScope {
+  front
+  admin
+}
+
 model MenuItem {
   id        String     @id @default(cuid())
   title     String
   href      String?
+  scope     MenuScope  @default(front)
   parentId  String?
   parent    MenuItem?  @relation("MenuTree", fields: [parentId], references: [id])
   children  MenuItem[] @relation("MenuTree")
@@ -87,6 +93,8 @@ model MenuItem {
   enabled   Boolean    @default(true)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+
+  @@index([scope])
 }
 
 model MusicCategory {

@@ -6,8 +6,10 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
+import { MenuScope } from '@prisma/client';
 import { AdminRoleGuard } from '../auth/guards/admin-role.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateMenuDto } from './dto/create-menu.dto';
@@ -20,8 +22,12 @@ export class AdminMenusController {
   constructor(private readonly menusService: MenusService) {}
 
   @Get()
-  findAll() {
-    return this.menusService.findAdminTree();
+  findAll(@Query('scope') scope?: string) {
+    const normalized =
+      scope === MenuScope.admin || scope === MenuScope.front
+        ? scope
+        : undefined;
+    return this.menusService.findAdminTree(normalized);
   }
 
   @Post()

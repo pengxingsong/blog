@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MenuScope, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
@@ -12,6 +12,7 @@ export type MenuTreeNode = {
   id: string;
   title: string;
   href: string | null;
+  scope: MenuScope;
   parentId: string | null;
   sortOrder: number;
   enabled: boolean;
@@ -24,27 +25,33 @@ export class MenusService {
 
   async findPublicTree(): Promise<MenuTreeNode[]> {
     const items = await this.prisma.menuItem.findMany({
-      where: { enabled: true },
+      where: { enabled: true, scope: MenuScope.front },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
     return this.buildTree(items);
   }
 
-  async findAdminTree(): Promise<MenuTreeNode[]> {
+  async findAdminTree(scope?: MenuScope): Promise<MenuTreeNode[]> {
     const items = await this.prisma.menuItem.findMany({
+      where: scope ? { scope } : undefined,
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
     return this.buildTree(items);
   }
 
   async create(dto: CreateMenuDto) {
+    const scope = dto.scope ?? MenuScope.front;
     if (dto.parentId) {
-      await this.ensureExists(dto.parentId);
+      const parent = await this.ensureExists(dto.parentId);
+      if (parent.scope !== scope) {
+        throw new BadRequestException('Parent menu must be in the same scope');
+      }
     }
     return this.prisma.menuItem.create({
       data: {
         title: dto.title.trim(),
         href: this.normalizeHref(dto.href),
+        scope,
         parentId: dto.parentId || null,
         sortOrder: dto.sortOrder ?? 0,
         enabled: dto.enabled ?? true,
@@ -53,13 +60,17 @@ export class MenusService {
   }
 
   async update(id: string, dto: UpdateMenuDto) {
-    await this.ensureExists(id);
+    const existing = await this.ensureExists(id);
+    const nextScope = dto.scope ?? existing.scope;
 
     if (dto.parentId !== undefined && dto.parentId !== null) {
       if (dto.parentId === id) {
         throw new BadRequestException('Cannot set parent to self');
       }
-      await this.ensureExists(dto.parentId);
+      const parent = await this.ensureExists(dto.parentId);
+      if (parent.scope !== nextScope) {
+        throw new BadRequestException('Parent menu must be in the same scope');
+      }
       if (await this.wouldCreateCycle(id, dto.parentId)) {
         throw new BadRequestException('Cannot set parent under own descendant');
       }
@@ -73,6 +84,7 @@ export class MenusService {
           ...(dto.href !== undefined
             ? { href: this.normalizeHref(dto.href) }
             : {}),
+          ...(dto.scope !== undefined ? { scope: dto.scope } : {}),
           ...(dto.parentId !== undefined
             ? { parentId: dto.parentId || null }
             : {}),
@@ -108,6 +120,7 @@ export class MenusService {
       id: string;
       title: string;
       href: string | null;
+      scope: MenuScope;
       parentId: string | null;
       sortOrder: number;
       enabled: boolean;
