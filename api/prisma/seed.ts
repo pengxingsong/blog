@@ -203,11 +203,12 @@ async function main() {
       { title: '文章', href: '/admin/posts', sortOrder: 1 },
       { title: '分类', href: '/admin/categories', sortOrder: 2 },
       { title: '标签', href: '/admin/tags', sortOrder: 3 },
-      { title: '菜单管理', href: '/admin/menus', sortOrder: 4 },
-      { title: '歌曲库', href: '/admin/music/albums', sortOrder: 5 },
-      { title: '音乐分类', href: '/admin/music/categories', sortOrder: 6 },
-      { title: '曲目', href: '/admin/music/tracks', sortOrder: 7 },
-      { title: '设置', href: '/admin/settings', sortOrder: 8 },
+      { title: '前台菜单管理', href: '/admin/menus/front', sortOrder: 4 },
+      { title: '后台菜单管理', href: '/admin/menus/admin', sortOrder: 5 },
+      { title: '歌曲库', href: '/admin/music/albums', sortOrder: 6 },
+      { title: '音乐分类', href: '/admin/music/categories', sortOrder: 7 },
+      { title: '曲目', href: '/admin/music/tracks', sortOrder: 8 },
+      { title: '设置', href: '/admin/settings', sortOrder: 9 },
     ];
     for (const item of adminMenus) {
       await prisma.menuItem.create({
@@ -222,6 +223,60 @@ async function main() {
     }
     menuSeeded = true;
   }
+
+  // 将旧「菜单管理」拆成前台/后台两项，并整理排序
+  const legacyMenus = await prisma.menuItem.findMany({
+    where: {
+      scope: MenuScope.admin,
+      OR: [
+        { href: '/admin/menus' },
+        {
+          title: '菜单管理',
+          href: { notIn: ['/admin/menus/front', '/admin/menus/admin'] },
+        },
+      ],
+    },
+  });
+  if (legacyMenus.length > 0) {
+    for (const legacy of legacyMenus) {
+      await prisma.menuItem.delete({ where: { id: legacy.id } });
+    }
+    menuSeeded = true;
+  }
+
+  const ensureAdminNav = async (
+    title: string,
+    href: string,
+    sortOrder: number,
+  ) => {
+    const existing = await prisma.menuItem.findFirst({
+      where: { scope: MenuScope.admin, href },
+    });
+    if (existing) {
+      await prisma.menuItem.update({
+        where: { id: existing.id },
+        data: { title, sortOrder, enabled: true },
+      });
+      return;
+    }
+    await prisma.menuItem.create({
+      data: {
+        title,
+        href,
+        scope: MenuScope.admin,
+        sortOrder,
+        enabled: true,
+      },
+    });
+    menuSeeded = true;
+  };
+
+  await ensureAdminNav('前台菜单管理', '/admin/menus/front', 4);
+  await ensureAdminNav('后台菜单管理', '/admin/menus/admin', 5);
+  await ensureAdminNav('歌曲库', '/admin/music/albums', 6);
+  await ensureAdminNav('音乐分类', '/admin/music/categories', 7);
+  await ensureAdminNav('曲目', '/admin/music/tracks', 8);
+  await ensureAdminNav('设置', '/admin/settings', 9);
 
   const musicCategoryCount = await prisma.musicCategory.count();
   let musicSeeded = false;

@@ -12,6 +12,7 @@ import {
   CustomerServiceOutlined,
 } from "@ant-design/icons";
 import { Avatar, Button, Layout, Menu, Spin, Typography, theme } from "antd";
+import type { ItemType } from "antd/es/menu/interface";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -25,8 +26,6 @@ import {
 
 const { Header, Sider, Content } = Layout;
 
-type NavItem = { key: string; icon?: React.ReactNode; label: string };
-
 type MenuNode = {
   id: string;
   title: string;
@@ -35,68 +34,157 @@ type MenuNode = {
   children: MenuNode[];
 };
 
-const FALLBACK_NAV: NavItem[] = [
-  { key: "/admin", icon: <DashboardOutlined />, label: "仪表盘" },
-  { key: "/admin/posts", icon: <FileTextOutlined />, label: "文章" },
-  { key: "/admin/categories", icon: <AppstoreOutlined />, label: "分类" },
-  { key: "/admin/tags", icon: <TagsOutlined />, label: "标签" },
-  { key: "/admin/menus", icon: <MenuOutlined />, label: "菜单管理" },
+const FALLBACK_ITEMS: ItemType[] = [
   {
-    key: "/admin/music/albums",
+    key: "/admin",
+    icon: <DashboardOutlined />,
+    label: "仪表盘",
+  },
+  {
+    key: "group:music",
     icon: <CustomerServiceOutlined />,
-    label: "歌曲库",
+    label: "音乐站",
+    children: [
+      {
+        key: "/admin/music/categories",
+        icon: <AppstoreOutlined />,
+        label: "音乐分类",
+      },
+      {
+        key: "/admin/music/albums",
+        icon: <CustomerServiceOutlined />,
+        label: "歌曲库",
+      },
+      {
+        key: "/admin/music/tracks",
+        icon: <CustomerServiceOutlined />,
+        label: "曲目",
+      },
+    ],
   },
   {
-    key: "/admin/music/categories",
-    icon: <AppstoreOutlined />,
-    label: "音乐分类",
+    key: "group:posts",
+    icon: <FileTextOutlined />,
+    label: "文章管理",
+    children: [
+      { key: "/admin/posts", icon: <FileTextOutlined />, label: "文章" },
+      {
+        key: "/admin/categories",
+        icon: <AppstoreOutlined />,
+        label: "分类",
+      },
+      {
+        key: "/admin/settings",
+        icon: <SettingOutlined />,
+        label: "设置",
+      },
+    ],
   },
   {
-    key: "/admin/music/tracks",
-    icon: <CustomerServiceOutlined />,
-    label: "曲目",
+    key: "group:system",
+    icon: <SettingOutlined />,
+    label: "系统管理",
+    children: [
+      { key: "/admin/tags", icon: <TagsOutlined />, label: "标签" },
+      {
+        key: "/admin/menus/front",
+        icon: <MenuOutlined />,
+        label: "前台菜单管理",
+      },
+      {
+        key: "/admin/menus/admin",
+        icon: <MenuOutlined />,
+        label: "后台菜单管理",
+      },
+    ],
   },
-  { key: "/admin/settings", icon: <SettingOutlined />, label: "设置" },
 ];
 
 function iconFor(href: string | null, title: string) {
-  const key = href || title;
-  if (key.includes("/posts")) return <FileTextOutlined />;
+  const key = `${href ?? ""} ${title}`;
+  if (title.includes("音乐") || key.includes("/music"))
+    return <CustomerServiceOutlined />;
+  if (title.includes("文章") || key.includes("/posts"))
+    return <FileTextOutlined />;
+  if (title.includes("系统") || key.includes("/settings"))
+    return <SettingOutlined />;
   if (key.includes("/categories") && !key.includes("music"))
     return <AppstoreOutlined />;
   if (key.includes("/tags")) return <TagsOutlined />;
-  if (key.includes("/menus")) return <MenuOutlined />;
-  if (key.includes("/music")) return <CustomerServiceOutlined />;
-  if (key.includes("/settings")) return <SettingOutlined />;
+  if (key.includes("/menus") || title.includes("菜单"))
+    return <MenuOutlined />;
   if (key === "/admin" || title.includes("仪表")) return <DashboardOutlined />;
   return <AppstoreOutlined />;
 }
 
-function flattenEnabled(nodes: MenuNode[]): NavItem[] {
-  const out: NavItem[] = [];
-  for (const n of nodes) {
-    if (!n.enabled) continue;
-    if (n.href) {
-      out.push({
-        key: n.href,
-        label: n.title,
-        icon: iconFor(n.href, n.title),
-      });
-    }
-    if (n.children?.length) out.push(...flattenEnabled(n.children));
-  }
-  return out;
+function isAdminHref(href: string | null): href is string {
+  return Boolean(href && href.startsWith("/admin"));
 }
 
-function selectedKey(pathname: string, nav: NavItem[]): string {
-  const hit = [...nav]
-    .sort((a, b) => b.key.length - a.key.length)
-    .find((item) =>
-      item.key === "/admin"
+function toMenuItems(nodes: MenuNode[]): ItemType[] {
+  const items: ItemType[] = [];
+  for (const n of nodes) {
+    if (!n.enabled) continue;
+    const childItems = n.children?.length ? toMenuItems(n.children) : [];
+
+    if (childItems.length) {
+      items.push({
+        key: isAdminHref(n.href) ? n.href : `group:${n.id}`,
+        icon: iconFor(n.href, n.title),
+        label: n.title,
+        children: childItems,
+      });
+      continue;
+    }
+
+    if (isAdminHref(n.href)) {
+      items.push({
+        key: n.href,
+        icon: iconFor(n.href, n.title),
+        label: n.title,
+      });
+    }
+  }
+  return items;
+}
+
+function collectLeafKeys(items: ItemType[], acc: string[] = []): string[] {
+  for (const item of items) {
+    if (!item || typeof item !== "object" || !("key" in item) || item.key == null)
+      continue;
+    const key = String(item.key);
+    const children = "children" in item ? item.children : undefined;
+    if (children?.length) collectLeafKeys(children as ItemType[], acc);
+    else if (key.startsWith("/")) acc.push(key);
+  }
+  return acc;
+}
+
+function findOpenKeys(items: ItemType[], selected: string): string[] {
+  for (const item of items) {
+    if (!item || typeof item !== "object" || !("key" in item) || item.key == null)
+      continue;
+    const key = String(item.key);
+    const children =
+      "children" in item ? (item.children as ItemType[] | undefined) : undefined;
+    if (!children?.length) continue;
+    const leaves = collectLeafKeys(children);
+    if (leaves.includes(selected)) {
+      return [key, ...findOpenKeys(children, selected)];
+    }
+  }
+  return [];
+}
+
+function selectedKey(pathname: string, leafKeys: string[]): string {
+  const hit = [...leafKeys]
+    .sort((a, b) => b.length - a.length)
+    .find((key) =>
+      key === "/admin"
         ? pathname === "/admin"
-        : pathname === item.key || pathname.startsWith(`${item.key}/`),
+        : pathname === key || pathname.startsWith(`${key}/`),
     );
-  return hit?.key ?? "/admin";
+  return hit ?? "/admin";
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -108,7 +196,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(isLogin);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [nav, setNav] = useState<NavItem[]>(FALLBACK_NAV);
+  const [menuItems, setMenuItems] = useState<ItemType[]>(FALLBACK_ITEMS);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+
+  const leafKeys = useMemo(() => collectLeafKeys(menuItems), [menuItems]);
+  const selected = selectedKey(pathname, leafKeys);
+
+  useEffect(() => {
+    if (collapsed) return;
+    const keys = findOpenKeys(menuItems, selected);
+    setOpenKeys((prev) => Array.from(new Set([...prev, ...keys])));
+  }, [collapsed, menuItems, selected]);
 
   useEffect(() => {
     if (isLogin) {
@@ -127,13 +225,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         setUser(me);
         try {
           const tree = await apiGet<MenuNode[]>("/api/admin/menus?scope=admin");
-          const items = flattenEnabled(tree).filter((i) =>
-            i.key.startsWith("/admin"),
-          );
-          if (items.length) setNav(items);
-          else setNav(FALLBACK_NAV);
+          const items = toMenuItems(tree);
+          setMenuItems(items.length ? items : FALLBACK_ITEMS);
         } catch {
-          setNav(FALLBACK_NAV);
+          setMenuItems(FALLBACK_ITEMS);
         }
         setReady(true);
       } catch (err) {
@@ -152,16 +247,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [isLogin, pathname, router]);
-
-  const menuItems = useMemo(
-    () =>
-      nav.map((item) => ({
-        key: item.key,
-        icon: item.icon,
-        label: item.label,
-      })),
-    [nav],
-  );
 
   async function handleLogout() {
     try {
@@ -243,9 +328,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <Menu
           theme="dark"
           mode="inline"
-          selectedKeys={[selectedKey(pathname, nav)]}
+          selectedKeys={[selected]}
+          openKeys={collapsed ? [] : openKeys}
+          onOpenChange={setOpenKeys}
           items={menuItems}
-          onClick={({ key }) => router.push(key)}
+          onClick={({ key }) => {
+            if (String(key).startsWith("/")) router.push(String(key));
+          }}
         />
       </Sider>
       <Layout>
