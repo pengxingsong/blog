@@ -43,7 +43,7 @@ export default function AdminNewPostPage() {
   return (
     <div>
       <Typography.Title level={3}>新建文章</Typography.Title>
-      {error ? <Alert type="error" showIcon message={error} /> : null}
+      {error ? <Alert type="error" showIcon title={error} /> : null}
       {!ready ? (
         <div style={{ textAlign: "center", padding: 48 }}>
           <Spin size="large" />

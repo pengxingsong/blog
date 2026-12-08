@@ -53,11 +53,11 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <Space direction="vertical" size="large" style={{ width: "100%" }}>
+    <Space orientation="vertical" size="large" style={{ width: "100%" }}>
       <Typography.Title level={3} style={{ margin: 0 }}>
         仪表盘
       </Typography.Title>
-      {error ? <Alert type="error" showIcon message={error} /> : null}
+      {error ? <Alert type="error" showIcon title={error} /> : null}
       <Typography.Text type="secondary">
         站点：{settings?.siteName ?? "—"}
       </Typography.Text>
